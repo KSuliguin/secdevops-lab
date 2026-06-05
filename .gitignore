@@ -1,0 +1,75 @@
+# --- Terraform state ---
+# State files almost always contain plaintext sensitive values.
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+*.tfstate.lock.info
+
+# --- Terraform working dirs / caches ---
+# Trailing slash matters: matches the directory only, not .terraform.lock.hcl,
+# which MUST be committed for provider supply-chain integrity.
+.terraform/
+.terraform.d/
+crash.log
+crash.*.log
+
+# --- Variable / backend files (potentially secret) ---
+*.tfvars
+*.tfvars.json
+backend.hcl
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Shareable, sanitized examples are explicitly allowed.
+!*.tfvars.example
+!backend.hcl.example
+
+# --- Plan output (sensitive: contains all resource attrs + variable values) ---
+*.tfplan
+*.tfplan.*
+tfplan
+plan.out
+
+# --- Local environment / secrets ---
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+credentials
+.aws/
+.terraformrc
+terraform.rc
+
+# --- Lambda build artifacts ---
+lambda.zip
+*.zip
+node_modules/
+
+# --- Editor / OS ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# --- Python / tooling caches ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+.checkov.cache/
+.checkov/
+
+# --- Pre-commit / CI local artifacts ---
+.pre-commit-cache/
+checkov.sarif
+tflint.sarif

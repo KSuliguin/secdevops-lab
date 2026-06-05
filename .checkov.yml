@@ -1,0 +1,18 @@
+framework:
+  - terraform
+quiet: true
+compact: true
+download-external-modules: false
+external-checks-dir:
+  - policy/checkov
+
+# Severity threshold for CI failures. Locally we want everything.
+soft-fail-on:
+  - LOW
+
+# Intentional skips. Each entry must have a justification comment.
+skip-check:
+  # The serverless API lab is intentionally unauthenticated for learning;
+  # an exercise is to add auth and remove this skip.
+  - CKV_AWS_120 # API Gateway caching encrypted (we have no cache in the lab)
+  - CKV_AWS_237 # API Gateway create_before_destroy (not relevant for v1)

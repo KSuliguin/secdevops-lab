@@ -1,0 +1,52 @@
+metadata:
+  name: "Ensure all taggable resources carry required tags"
+  id: "CKV2_CUSTOM_1"
+  category: "GENERAL_SECURITY"
+  severity: "MEDIUM"
+
+scope:
+  provider: aws
+
+definition:
+  and:
+    - cond_type: attribute
+      resource_types:
+        - aws_s3_bucket
+        - aws_dynamodb_table
+        - aws_lambda_function
+        - aws_apigatewayv2_api
+        - aws_cloudwatch_log_group
+        - aws_iam_role
+      attribute: tags.Project
+      operator: exists
+    - cond_type: attribute
+      resource_types:
+        - aws_s3_bucket
+        - aws_dynamodb_table
+        - aws_lambda_function
+        - aws_apigatewayv2_api
+        - aws_cloudwatch_log_group
+        - aws_iam_role
+      attribute: tags.Environment
+      operator: exists
+    - cond_type: attribute
+      resource_types:
+        - aws_s3_bucket
+        - aws_dynamodb_table
+        - aws_lambda_function
+        - aws_apigatewayv2_api
+        - aws_cloudwatch_log_group
+        - aws_iam_role
+      attribute: tags.Owner
+      operator: exists
+    - cond_type: attribute
+      resource_types:
+        - aws_s3_bucket
+        - aws_dynamodb_table
+        - aws_lambda_function
+        - aws_apigatewayv2_api
+        - aws_cloudwatch_log_group
+        - aws_iam_role
+      attribute: tags.ManagedBy
+      operator: equals
+      value: terraform

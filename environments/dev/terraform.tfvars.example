@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (gitignored) and fill in values.
+
+aws_region  = "us-east-1"
+project     = "secdevops-lab"
+environment = "dev"
+owner       = "you@example.com"
+
+# Must be globally unique across all AWS accounts.
+state_bucket_name     = "secdevops-lab-tfstate-CHANGEME"
+state_lock_table_name = "secdevops-lab-tflock"
+
+# Leave empty to skip the GitHub OIDC module. Format: "owner/repo".
+github_repository = ""
+
+# Set to true once you want to practice the Lambda + API Gateway lab.
+enable_serverless_api = false
+
+# Empty disables AWS Budgets. Highly recommended to set this.
+budget_alert_email = ""

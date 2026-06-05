@@ -1,0 +1,154 @@
+name: terraform
+
+on:
+  pull_request:
+    paths:
+      - "environments/**"
+      - "modules/**"
+      - "policy/**"
+      - ".github/workflows/terraform.yml"
+      - ".checkov.yml"
+      - ".tflint.hcl"
+  push:
+    branches: [main]
+    paths:
+      - "environments/**"
+      - "modules/**"
+      - "policy/**"
+
+# Default to the absolute minimum. id-token: write is only needed by the
+# plan job (OIDC) and is granted there explicitly. contents: read is
+# enough for the static-checks job and lets PRs from forks still receive
+# read-only checkouts without secrets being exposed.
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: "1.9.5"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+  WORKDIR: environments/dev
+
+jobs:
+  static-checks:
+    name: fmt + lint + scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Required by github/codeql-action/upload-sarif to publish Checkov
+      # findings to the repo's Security tab.
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: terraform init (no backend)
+        working-directory: ${{ env.WORKDIR }}
+        run: terraform init -backend=false
+
+      - name: terraform validate
+        working-directory: ${{ env.WORKDIR }}
+        run: terraform validate -no-color
+
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.52.0
+
+      - name: tflint init
+        run: tflint --init
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: tflint
+        run: tflint --recursive --config="$(pwd)/.tflint.hcl"
+
+      - name: Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          config_file: .checkov.yml
+          external_checks_dirs: policy/checkov
+          framework: terraform
+          quiet: true
+          soft_fail: false
+          output_format: cli,sarif
+          output_file_path: console,checkov.sarif
+
+      - name: Upload Checkov SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: checkov.sarif
+          category: checkov
+
+  plan:
+    name: terraform plan (dev)
+    needs: static-checks
+    runs-on: ubuntu-latest
+    # Skip until AWS is wired up so the workflow ships green on first push.
+    if: ${{ vars.AWS_ROLE_ARN != '' }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+          role-session-name: gha-terraform-${{ github.run_id }}
+          mask-aws-account-id: true
+
+      - name: Write backend config
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          cat > backend.hcl <<EOF
+          bucket         = "${{ vars.TF_STATE_BUCKET }}"
+          key            = "dev/terraform.tfstate"
+          region         = "${{ vars.AWS_REGION || 'us-east-1' }}"
+          dynamodb_table = "${{ vars.TF_STATE_LOCK_TABLE }}"
+          encrypt        = true
+          EOF
+
+      - name: terraform init
+        working-directory: ${{ env.WORKDIR }}
+        run: terraform init -backend-config=backend.hcl
+
+      # Plan output is read-only and printed to the job log. The binary
+      # tfplan file is intentionally NOT uploaded as an artifact: it
+      # contains every resource attribute including variable values and
+      # would expose them to anyone with read access to the workflow run.
+      - name: terraform plan
+        working-directory: ${{ env.WORKDIR }}
+        run: terraform plan -no-color -lock-timeout=60s
+        env:
+          # PII / sensitive values come from GitHub Secrets (masked in logs).
+          TF_VAR_owner: ${{ secrets.TF_VAR_OWNER }}
+          TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
+          # Non-secret identifiers come from GitHub Variables.
+          TF_VAR_state_bucket_name: ${{ vars.TF_STATE_BUCKET }}
+          TF_VAR_state_lock_table_name: ${{ vars.TF_STATE_LOCK_TABLE }}
+          TF_VAR_github_repository: ${{ github.repository }}
+
+      - name: Clean up backend config
+        if: always()
+        working-directory: ${{ env.WORKDIR }}
+        run: rm -f backend.hcl

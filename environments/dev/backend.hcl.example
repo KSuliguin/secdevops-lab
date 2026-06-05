@@ -1,0 +1,11 @@
+# Copy to backend.hcl (gitignored) and use with:
+#   terraform init -backend-config=backend.hcl
+#
+# These values must match the state bucket / lock table created by the
+# terraform-backend module on the bootstrap (local-state) apply.
+
+bucket         = "secdevops-lab-tfstate-CHANGEME"
+key            = "dev/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "secdevops-lab-tflock"
+encrypt        = true
